@@ -1,0 +1,27 @@
+{
+  "name": "moudingsanguo",
+  "uuid": "bbd4b456-15f0-4c04-8369-73d68ee897ea",
+  "creator": {
+    "version": "3.8.6"
+  },
+  "platforms": {
+    "wechatgame": {
+      "appid": "your_wechat_appid",
+      "orientation": "portrait",
+      "deviceOrientation": "portrait"
+    }
+  },
+  "build": {
+    "wechatgame": {
+      "appid": "your_wechat_appid",
+      "projectName": "谋定三国",
+      "setting": {
+        "urlCheck": false,
+        "es6": true,
+        "enhance": true,
+        "postcss": true,
+        "minified": true
+      }
+    }
+  }
+}
