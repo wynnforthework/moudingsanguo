@@ -99,3 +99,74 @@ type UserTactics struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `json:"deleted_at" gorm:"index"`
 }
+
+// Order 订单表
+type Order struct {
+	ID            string     `json:"id" gorm:"uniqueIndex"`
+	UserID        uint       `json:"user_id"`
+	ProductID     string     `json:"product_id"`
+	Quantity      int        `json:"quantity"`
+	TotalPrice    float64    `json:"total_price"`
+	Currency      string     `json:"currency"`
+	Status        string     `json:"status"` // pending, paid, completed, failed, refunded
+	PaymentMethod string     `json:"payment_method"`
+	PaymentTime   *time.Time `json:"payment_time,omitempty"`
+	TransactionID *string    `json:"transaction_id,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Achievement 成就表
+type Achievement struct {
+	ID          string     `json:"id" gorm:"uniqueIndex"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Type        string     `json:"type"` // battle, level, collection, social, daily, special
+	Rarity      string     `json:"rarity"` // common, rare, epic, legendary
+	Icon        string     `json:"icon"`
+	Conditions  string     `json:"conditions" gorm:"type:text"` // JSON格式的条件
+	Rewards     string     `json:"rewards" gorm:"type:text"`    // JSON格式的奖励
+	Points      int        `json:"points"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// UserAchievement 用户成就表
+type UserAchievement struct {
+	ID            string     `json:"id" gorm:"uniqueIndex"`
+	UserID        uint       `json:"user_id"`
+	AchievementID string     `json:"achievement_id"`
+	IsCompleted   bool       `json:"is_completed"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+	Progress      int        `json:"progress"` // 进度百分比
+	Conditions    string     `json:"conditions" gorm:"type:text"` // JSON格式的当前条件状态
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Leaderboard 排行榜表
+type Leaderboard struct {
+	ID        uint           `json:"id" gorm:"primaryKey"`
+	Type      string         `json:"type" gorm:"not null"` // level, battle_wins, pvp_wins, achievement_points, total_power, daily_login
+	Period    string         `json:"period" gorm:"not null"` // daily, weekly, monthly, all_time
+	UserID    uint           `json:"user_id" gorm:"not null"`
+	Score     int            `json:"score" gorm:"not null"`
+	Rank      int            `json:"rank" gorm:"not null"`
+	Level     int            `json:"level" gorm:"not null"`
+	Nickname  string         `json:"nickname" gorm:"not null"`
+	Avatar    string         `json:"avatar"`
+	Guild     string         `json:"guild"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `json:"deleted_at" gorm:"index"`
+}
+
+// LeaderboardSnapshot 排行榜快照表
+type LeaderboardSnapshot struct {
+	ID        uint           `json:"id" gorm:"primaryKey"`
+	Type      string         `json:"type" gorm:"not null"`
+	Period    string         `json:"period" gorm:"not null"`
+	Data      string         `json:"data" gorm:"type:text"` // JSON格式的排行榜数据
+	CreatedAt time.Time      `json:"created_at"`
+	DeletedAt gorm.DeletedAt `json:"deleted_at" gorm:"index"`
+}

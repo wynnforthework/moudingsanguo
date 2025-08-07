@@ -57,12 +57,15 @@ export class GameManager extends Component {
     }
 
     private async loadGameConfig() {
-        // TODO: 加载游戏配置文件
+        // 使用平衡管理器加载游戏配置
+        const balanceManager = GameBalanceManager.instance;
+        const config = balanceManager.getConfig();
+        
         this.gameConfig = {
             version: '1.0.0',
-            maxLevel: 100,
-            maxEnergy: 100,
-            energyRecoveryTime: 300 // 5分钟恢复1点体力
+            maxLevel: config.levelGrowth.maxLevel,
+            maxEnergy: config.economy.energy.maxEnergy,
+            energyRecoveryTime: config.economy.energy.recoveryTime
         };
     }
 
@@ -184,7 +187,10 @@ export enum GameState {
     PVP = 'pvp',
     LEVEL_SELECT = 'level_select',
     TACTICS = 'tactics',
-    SHOP = 'shop'
+    SHOP = 'shop',
+    FRIEND = 'friend',
+    ACHIEVEMENT = 'achievement',
+    LEADERBOARD = 'leaderboard'
 }
 
 // 用户数据接口
