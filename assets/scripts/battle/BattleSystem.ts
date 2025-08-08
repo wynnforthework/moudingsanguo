@@ -4,6 +4,9 @@ import { NetworkManager } from '../core/NetworkManager';
 import { AttributeManager, BaseAttributes } from '../data/AttributeCalculator';
 import { ToastUI } from '../ui/ToastUI';
 import { BattleAnimation } from '../ui/BattleAnimation';
+import { BattleReplayManager } from '../data/BattleReplayManager';
+import { ReplayActionType } from '../data/BattleReplayData';
+import { GameBalanceManager } from '../data/GameBalanceData';
 const { ccclass, property } = _decorator;
 
 // 战斗单位接口
@@ -101,12 +104,15 @@ export class BattleSystem extends Component {
             @property(ToastUI)
         toastUI: ToastUI = null;
 
-        @property(BattleAnimation)
-        battleAnimation: BattleAnimation = null;
+            @property(BattleAnimation)
+    battleAnimation: BattleAnimation = null;
 
-        private networkManager: NetworkManager = null;
-        private gameManager: GameManager = null;
-        private attributeManager: AttributeManager = null;
+    @property(BattleReplayManager)
+    replayManager: BattleReplayManager = null;
+
+    private networkManager: NetworkManager = null;
+    private gameManager: GameManager = null;
+    private attributeManager: AttributeManager = null;
 
     // 战斗数据
     private battleState: BattleState = BattleState.PREPARING;
@@ -141,6 +147,13 @@ export class BattleSystem extends Component {
         this.networkManager = NetworkManager.instance;
         this.gameManager = GameManager.instance;
         this.attributeManager = AttributeManager.instance;
+        
+        // 初始化回放管理器
+        if (!this.replayManager) {
+            this.replayManager = this.getComponent(BattleReplayManager);
+        }
+        
+        console.log('BattleSystem: 初始化战斗系统');
     }
 
     // 开始战斗
@@ -153,6 +166,13 @@ export class BattleSystem extends Component {
         try {
             // 初始化战斗数据
             await this.initializeBattleData();
+            
+            // 开始录制回放
+            if (this.replayManager) {
+                const battleType = this.isPvpBattle() ? 'pvp' : 'pve';
+                const initialUnits = [this.playerUnit, ...this.enemyUnits];
+                this.replayManager.startRecording(this.battleId, battleType, this.playerUnit, this.enemyUnits, initialUnits);
+            }
             
             // 开始战斗
             this.battleState = BattleState.PLAYING;
@@ -299,6 +319,11 @@ export class BattleSystem extends Component {
 
         console.log(`BattleSystem: 执行第 ${this.currentRound} 回合`);
 
+        // 记录回合开始
+        if (this.replayManager) {
+            this.replayManager.recordAction(ReplayActionType.ROUND_START, { round: this.currentRound }, this.currentRound);
+        }
+
         // 确定行动顺序
         const actionOrder = this.determineActionOrder();
         
@@ -310,6 +335,11 @@ export class BattleSystem extends Component {
             if (unit && unit.hp > 0) {
                 this.executeAction(unit);
             }
+        }
+
+        // 记录回合结束
+        if (this.replayManager) {
+            this.replayManager.recordAction(ReplayActionType.ROUND_END, { round: this.currentRound }, this.currentRound);
         }
 
         this.currentRound++;
@@ -380,14 +410,51 @@ export class BattleSystem extends Component {
     private executeSkill(attacker: BattleUnit, target: BattleUnit, skill: BattleSkill) {
         console.log(`BattleSystem: ${attacker.name} 对 ${target.name} 使用 ${skill.name}`);
 
+        // 记录动作执行
+        if (this.replayManager) {
+            this.replayManager.recordAction(ReplayActionType.ACTION_EXECUTE, {
+                attacker: attacker,
+                target: target,
+                skill: skill
+            }, this.currentRound);
+        }
+
+        // 记录技能使用
+        if (this.replayManager) {
+            this.replayManager.recordAction(ReplayActionType.SKILL_USE, {
+                caster: attacker,
+                targets: [target],
+                skill: skill
+            }, this.currentRound);
+        }
+
         // 计算伤害
         const damage = this.calculateDamage(attacker, target, skill);
+        
+        // 记录伤害
+        if (this.replayManager) {
+            this.replayManager.recordAction(ReplayActionType.DAMAGE_DEALT, {
+                target: target,
+                damage: damage,
+                isCritical: false // TODO: 实现暴击判定
+            }, this.currentRound);
+        }
         
         // 播放战斗动画
         this.playBattleAnimation(attacker, target, skill, damage);
         
         // 应用伤害
+        const oldHp = target.hp;
         target.hp = Math.max(0, target.hp - damage);
+        
+        // 检查单位死亡
+        if (target.hp <= 0 && oldHp > 0) {
+            if (this.replayManager) {
+                this.replayManager.recordAction(ReplayActionType.UNIT_DEATH, {
+                    target: target
+                }, this.currentRound);
+            }
+        }
         
         // 记录回合
         const round: BattleRound = {
@@ -448,6 +515,26 @@ export class BattleSystem extends Component {
         
         this.battleState = BattleState.FINISHED;
         this.updateUI();
+
+        // 记录战斗结束
+        if (this.replayManager) {
+            const winner = result === 'win' ? this.playerUnit : (result === 'lose' ? this.enemyUnits[0] : null);
+            this.replayManager.recordAction(ReplayActionType.BATTLE_END, {
+                winner: winner,
+                result: result
+            }, this.currentRound);
+            
+            // 停止录制并保存回放
+            const battleResult: BattleResult = {
+                winner: winner?.name || 'draw',
+                loser: result === 'win' ? this.enemyUnits[0]?.name : (result === 'lose' ? this.playerUnit?.name : 'draw'),
+                rounds: this.battleRounds,
+                duration: Date.now(), // TODO: 计算实际战斗时长
+                rewards: []
+            };
+            
+            this.replayManager.stopRecording(battleResult);
+        }
 
         try {
             // 发送战斗结果到服务器
